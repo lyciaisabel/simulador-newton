@@ -1,8 +1,3 @@
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.Timer;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -15,6 +10,11 @@ import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.Timer;
 
 public class PanelSimulacion extends JPanel {
     private static final Color COLOR_VELOCIDAD = new Color(175, 120, 255);
@@ -96,7 +96,9 @@ public class PanelSimulacion extends JPanel {
                 c.dibujar(g, pantallaX(c.getPosicion().getX()), pantallaY(c.getPosicion().getY()), escena.getEscala());
             }
             for (CuerpoEspacial c : escena.getCuerpos()) {
-                dibujarFlechas(g, c);
+                if (c.mostrarFlechas()) {
+                    dibujarFlechas(g, c);
+                }
             }
             dibujarDatos(g);
             dibujarLeyenda(g);
@@ -178,13 +180,28 @@ public class PanelSimulacion extends JPanel {
         private void dibujarDatos(Graphics2D g) {
             List<String> lineas = new ArrayList<>();
             lineas.add(String.format("t = %.2f s%s", escena.getTiempo(), escena.terminada() ? "   (fin)" : ""));
+            double masaGas = 0;
+            double momentoGas = 0;
+            int paquetes = 0;
             for (CuerpoEspacial c : escena.getCuerpos()) {
-                lineas.add(String.format("%s:  x = %.2f m   v = %.2f m/s   a = %.3f m/s²   F = %.2f N",
-                        c.getNombre(),
-                        c.getPosicion().getX(),
-                        c.getVelocidad().magnitud(),
-                        c.getAceleracion().magnitud(),
-                        c.getFuerzaTotal().magnitud()));
+                if (c instanceof Gas) {
+                    paquetes++;
+                    masaGas += c.getMasa();
+                    momentoGas += c.getMasa() * c.getVelocidad().getX();
+                }
+                if (c.mostrarEnDatos()) {
+                    lineas.add(String.format("%s:  m = %.4g kg   x = %.2f m   v = %.2f m/s   a = %.3f m/s²   F = %.2f N",
+                            c.getNombre(),
+                            c.getMasa(),
+                            c.getPosicion().getX(),
+                            c.getVelocidad().magnitud(),
+                            c.getAceleracion().magnitud(),
+                            c.getFuerzaTotal().magnitud()));
+                }
+            }
+            if (paquetes > 0) {
+                lineas.add(String.format("Gas expulsado:  m = %.1f kg   v media = %.2f m/s   (%d paquetes)",
+                        masaGas, momentoGas / masaGas, paquetes));
             }
             if (escena.isGravedadActiva() && escena.getCuerpos().size() >= 2) {
                 Vector2D r = escena.getCuerpos().get(1).getPosicion().restar(escena.getCuerpos().get(0).getPosicion());
@@ -193,7 +210,7 @@ public class PanelSimulacion extends JPanel {
 
             int alto = 56 + lineas.size() * 18;
             g.setColor(new Color(0, 0, 0, 170));
-            g.fillRoundRect(8, 8, 700, alto, 12, 12);
+            g.fillRoundRect(8, 8, 800, alto, 12, 12);
 
             g.setColor(Color.WHITE);
             g.setFont(new Font("SansSerif", Font.BOLD, 15));
@@ -210,7 +227,7 @@ public class PanelSimulacion extends JPanel {
         }
 
         private void dibujarLeyenda(Graphics2D g) {
-            String[] textos = {"empuje", "gravedad", "velocidad", "choque / acción y reacción"};
+            String[] textos = {"empuje", "gravedad", "velocidad", "choque / acción y reacción (gas, rocas)"};
             Color[] colores = {COLOR_EMPUJE, COLOR_GRAVEDAD, COLOR_VELOCIDAD, COLOR_CHOQUE};
             int x = 16;
             int y = getHeight() - 18;

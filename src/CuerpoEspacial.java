@@ -7,7 +7,7 @@ public abstract class CuerpoEspacial {
     private static final int MAX_RASTRO = 800;
 
     private final String nombre;
-    private final double masa;
+    private double masa;
     private final double radio;
     private final boolean colisiona;
     private Vector2D posicion;
@@ -48,6 +48,10 @@ public abstract class CuerpoEspacial {
 
     public Vector2D getFuerzaTotal() {
         return fuerzaEmpuje.sumar(fuerzaGravedad).sumar(fuerzaChoque);
+    }
+
+    public void perderMasa(double masaPerdida) {
+        masa -= masaPerdida;
     }
 
     public void actualizarAceleracion() {
@@ -116,6 +120,14 @@ public abstract class CuerpoEspacial {
 
     public String getEtiquetaEmpuje() {
         return "empuje";
+    }
+
+    public boolean mostrarFlechas() {
+        return true;
+    }
+
+    public boolean mostrarEnDatos() {
+        return true;
     }
 
     public abstract void dibujar(Graphics2D g, int x, int y, double escala);
