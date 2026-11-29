@@ -3,9 +3,16 @@ import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 
 public class Cohete extends CuerpoEspacial {
+    public static final double PERIODO_GAS = 0.05;
+    private static final double SEPARACION_GAS = 5;
+
     private final double empuje;
     private final double duracionEmpuje;
-    private Gas gas;
+    private double gastoGas;
+    private double velocidadGas;
+    private double duracionGas;
+    private double proximaEmision;
+    private int paquetes;
     private boolean motorEncendido;
 
     public Cohete(double masa, Vector2D posicion, Vector2D velocidad,
@@ -23,12 +30,33 @@ public class Cohete extends CuerpoEspacial {
         return empuje;
     }
 
-    public Gas getGas() {
-        return gas;
+    public void configurarGas(double gastoGas, double velocidadGas, double duracionGas) {
+        this.gastoGas = gastoGas;
+        this.velocidadGas = velocidadGas;
+        this.duracionGas = duracionGas;
     }
 
-    public void setGas(Gas gas) {
-        this.gas = gas;
+    public boolean expulsandoGas(double tiempo) {
+        return gastoGas > 0 && tiempo < duracionGas - 1e-9;
+    }
+
+    public boolean debeSoltarGas(double tiempo) {
+        return expulsandoGas(tiempo) && tiempo >= proximaEmision - 1e-9;
+    }
+
+    /** Suelta un paquete de gas hacia atrás; el cohete pierde esa masa. */
+    public Gas soltarGas() {
+        double masaPaquete = gastoGas * PERIODO_GAS;
+        perderMasa(masaPaquete);
+        proximaEmision += PERIODO_GAS;
+        paquetes++;
+        Vector2D posicion = getPosicion().sumar(new Vector2D(-SEPARACION_GAS, 0));
+        return new Gas("Gas " + paquetes, masaPaquete, posicion, getVelocidad());
+    }
+
+    /** Fuerza que el gas ejerce sobre el cohete: F = (dm/dt) · v_gas. */
+    public Vector2D fuerzaDelGas() {
+        return new Vector2D(gastoGas * velocidadGas, 0);
     }
 
     public void setMotorEncendido(boolean motorEncendido) {

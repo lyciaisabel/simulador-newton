@@ -9,12 +9,15 @@ public class Escena {
     };
 
     public static final double MASA_COHETE_3 = 1000;
-    public static final double MASA_GAS_3 = 50;
-    public static final double EMPUJE_3 = 20000;
-    public static final double DURACION_EMPUJE_3 = 0.5;
+    public static final double GASTO_GAS_3 = 40;
+    public static final double DURACION_GAS_3 = 5;
     public static final double MASA_ROCA_A = 200;
-    public static final double VELOCIDAD_ROCA_A = 4;
     public static final double MASA_ROCA_B = 300;
+    public static final double RADIO_ROCA_A = 3;
+    public static final double RADIO_ROCA_B = 4;
+    public static final double POSICION_ROCA_A = -20;
+    public static final double POSICION_ROCA_B = 10;
+    public static final double RADIO_ASTEROIDE_4 = 100;
 
     private final String titulo;
     private final String descripcion;
@@ -44,9 +47,9 @@ public class Escena {
             case 2:
                 return crearSegundaLey(c);
             case 3:
-                return crearAccionReaccion();
+                return crearAccionReaccion(c);
             default:
-                return crearGravedad();
+                return crearGravedad(c);
         }
     }
 
@@ -76,39 +79,65 @@ public class Escena {
         return e;
     }
 
-    private static Escena crearAccionReaccion() {
+    /** Tiempo (s) que tarda la roca A en alcanzar a la roca B, que está en reposo. */
+    public static double tiempoChoqueRocas(double velocidadRocaA) {
+        double separacion = POSICION_ROCA_B - POSICION_ROCA_A - (RADIO_ROCA_A + RADIO_ROCA_B);
+        return separacion / velocidadRocaA;
+    }
+
+    private static Escena crearAccionReaccion(Configuracion c) {
         Escena e = new Escena("Escena 3: Acción y reacción (3.ª ley)",
-                "El cohete empuja el gas y el gas empuja al cohete. Al chocar, las rocas se empujan con fuerzas iguales y opuestas.");
-        Cohete cohete = new Cohete(MASA_COHETE_3, new Vector2D(0, 15), Vector2D.CERO, EMPUJE_3, DURACION_EMPUJE_3);
-        Gas gas = new Gas(MASA_GAS_3, new Vector2D(-6, 15));
-        cohete.setGas(gas);
-        e.agregar(gas);
+                "El gas empuja al cohete y el cohete al gas. Al chocar, las rocas se empujan con fuerzas iguales y opuestas.");
+        Cohete cohete = new Cohete(MASA_COHETE_3, new Vector2D(0, 15), Vector2D.CERO, 0, 0);
+        cohete.configurarGas(GASTO_GAS_3, c.getVelocidadGas(), DURACION_GAS_3);
         e.agregar(cohete);
-        e.agregar(new Asteroide("Roca A", MASA_ROCA_A, 3, new Vector2D(-20, -15),
-                new Vector2D(VELOCIDAD_ROCA_A, 0), true));
-        e.agregar(new Asteroide("Roca B", MASA_ROCA_B, 4, new Vector2D(10, -15), Vector2D.CERO, true));
-        e.tiempoParada = 14;
-        e.escala = 4.5;
-        e.centroX = 55;
-        e.escalaFuerza = 0.004;
-        e.escalaVelocidad = 4;
+        e.agregar(new Asteroide("Roca A", MASA_ROCA_A, RADIO_ROCA_A, new Vector2D(POSICION_ROCA_A, -15),
+                new Vector2D(c.getVelocidadRocaA(), 0), true));
+        e.agregar(new Asteroide("Roca B", MASA_ROCA_B, RADIO_ROCA_B, new Vector2D(POSICION_ROCA_B, -15),
+                Vector2D.CERO, true));
+        e.tiempoParada = tiempoChoqueRocas(c.getVelocidadRocaA()) + 6;
+        e.escala = 8;
+        e.centroX = 20;
+        e.escalaFuerza = 0.05;
+        e.escalaVelocidad = 10;
         e.iniciar();
         return e;
     }
 
-    private static Escena crearGravedad() {
+    private static Escena crearGravedad(Configuracion c) {
         Escena e = new Escena("Escena 4: Gravedad",
                 "La gravedad del asteroide curva la trayectoria del cohete: F = G · m1 · m2 / r².");
-        e.agregar(new Asteroide("Asteroide", 1e15, 100, Vector2D.CERO, Vector2D.CERO, false));
-        e.agregar(new Cohete(1000, new Vector2D(0, 1000), new Vector2D(9, 0), 0, 0));
+        double r0 = c.getDistancia();
+        double v0 = c.getVelocidadOrbital();
+        e.agregar(new Asteroide("Asteroide", c.getMasaAsteroide(), RADIO_ASTEROIDE_4, Vector2D.CERO, Vector2D.CERO, false));
+        e.agregar(new Cohete(c.getMasaCohete4(), new Vector2D(0, r0), new Vector2D(v0, 0), 0, 0));
         e.gravedadActiva = true;
-        e.multiplicadorTiempo = 60;
-        e.escala = 0.17;
-        e.centroY = -272;
-        e.escalaFuerza = 1;
-        e.escalaVelocidad = 8;
+        e.ajustarVistaOrbita(c.getMasaAsteroide(), r0, v0);
+        double fuerzaInicial = Fisica.G * c.getMasaAsteroide() * c.getMasaCohete4() / (r0 * r0);
+        e.escalaFuerza = 66 / fuerzaInicial;
+        e.escalaVelocidad = 72 / v0;
         e.iniciar();
         return e;
+    }
+
+    /** Encuadra la órbita completa y acelera el tiempo para que una vuelta dure unos 15 s de pantalla. */
+    private void ajustarVistaOrbita(double masaAsteroide, double r0, double v0) {
+        double mu = Fisica.G * masaAsteroide;
+        double energia = v0 * v0 / 2 - mu / r0;
+        double periodo;
+        if (energia < 0) {
+            double a = -mu / (2 * energia);
+            double otroExtremo = 2 * a - r0;
+            double semiejeMenor = Math.sqrt(r0 * otroExtremo);
+            escala = Math.min(430 / (r0 + otroExtremo), 800 / (2 * semiejeMenor));
+            centroY = (r0 - otroExtremo) / 2;
+            periodo = 2 * Math.PI * Math.sqrt(a * a * a / mu);
+        } else {
+            escala = 100 / r0;
+            centroY = 0;
+            periodo = 2 * Math.PI * Math.sqrt(r0 * r0 * r0 / mu);
+        }
+        multiplicadorTiempo = Math.max(1, Math.min(400, periodo / 15));
     }
 
     private void ajustarVista(double recorrido) {
@@ -117,11 +146,12 @@ public class Escena {
         centroY = 0;
     }
 
-    private void agregar(CuerpoEspacial cuerpo) {
+    public void agregar(CuerpoEspacial cuerpo) {
         cuerpos.add(cuerpo);
     }
 
     private void iniciar() {
+        Fisica.soltarGas(this);
         Fisica.calcularFuerzas(this);
         for (CuerpoEspacial c : cuerpos) {
             c.guardarRastro();

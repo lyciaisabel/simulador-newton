@@ -1,3 +1,6 @@
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -6,9 +9,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
 
 public class PanelCalculos extends JPanel {
     private final Configuracion configuracion;
@@ -21,16 +21,28 @@ public class PanelCalculos extends JPanel {
     private final JTextField campoEmpuje = new JTextField("5000");
     private final JTextField campoVelocidadInicial = new JTextField("0");
     private final JTextField campoTiempo2 = new JTextField("4");
+    private final JTextField campoVelocidadGas = new JTextField("50");
+    private final JTextField campoVelocidadRoca = new JTextField("10");
     private final JTextField campoMasa1 = new JTextField("1e15");
     private final JTextField campoMasa2 = new JTextField("1000");
     private final JTextField campoDistancia = new JTextField("1000");
+    private final JTextField campoVelocidadOrbital = new JTextField("9");
 
     private final JLabel resultado1 = new JLabel(" ");
     private final JLabel resultado2a = new JLabel(" ");
     private final JLabel resultado2v = new JLabel(" ");
     private final JLabel resultado2x = new JLabel(" ");
+    private final JLabel resultado3f = new JLabel(" ");
+    private final JLabel resultado3a = new JLabel(" ");
+    private final JLabel resultado3v = new JLabel(" ");
+    private final JLabel resultado3t = new JLabel(" ");
+    private final JLabel resultado3r = new JLabel(" ");
+    private final JLabel resultado3c = new JLabel(" ");
     private final JLabel resultado4f = new JLabel(" ");
     private final JLabel resultado4a = new JLabel(" ");
+    private final JLabel resultado4c = new JLabel(" ");
+    private final JLabel resultado4e = new JLabel(" ");
+    private final JLabel resultado4o = new JLabel(" ");
 
     public PanelCalculos(Configuracion configuracion, PanelSimulacion panelSimulacion, JTabbedPane pestanas) {
         this.configuracion = configuracion;
@@ -48,11 +60,15 @@ public class PanelCalculos extends JPanel {
                 new String[]{"Masa del cohete (kg)", "Empuje (N)", "Velocidad inicial (m/s)", "Tiempo (s)"},
                 new JTextField[]{campoMasa, campoEmpuje, campoVelocidadInicial, campoTiempo2},
                 new JLabel[]{resultado2a, resultado2v, resultado2x}));
-        add(crearSeccionEscena3());
+        add(crearSeccion("Escena 3 – Acción y reacción: F = (dm/dt) · v_gas",
+                new String[]{"Velocidad de salida del gas (m/s)", "Velocidad inicial de la roca A (m/s)"},
+                new JTextField[]{campoVelocidadGas, campoVelocidadRoca},
+                new JLabel[]{resultado3f, resultado3a, resultado3v, resultado3t, resultado3r, resultado3c}));
         add(crearSeccion("Escena 4 – Gravedad: F = G · m1 · m2 / r²",
-                new String[]{"Masa 1 (kg)", "Masa 2 (kg)", "Distancia r (m)"},
-                new JTextField[]{campoMasa1, campoMasa2, campoDistancia},
-                new JLabel[]{resultado4f, resultado4a}));
+                new String[]{"Masa del asteroide, m1 (kg)", "Masa del cohete, m2 (kg)", "Distancia r (m)",
+                        "Velocidad inicial, perpendicular a r (m/s)"},
+                new JTextField[]{campoMasa1, campoMasa2, campoDistancia, campoVelocidadOrbital},
+                new JLabel[]{resultado4f, resultado4a, resultado4c, resultado4e, resultado4o}));
 
         JButton botonCalcular = new JButton("Calcular");
         JButton botonAplicar = new JButton("Aplicar a la simulación");
@@ -77,26 +93,6 @@ public class PanelCalculos extends JPanel {
             seccion.add(new JLabel("Resultado:"));
             seccion.add(resultado);
         }
-        seccion.setMaximumSize(new Dimension(Integer.MAX_VALUE, seccion.getPreferredSize().height));
-        return seccion;
-    }
-
-    private JPanel crearSeccionEscena3() {
-        double vCohete = Escena.EMPUJE_3 * Escena.DURACION_EMPUJE_3 / Escena.MASA_COHETE_3;
-        double vGas = -Escena.EMPUJE_3 * Escena.DURACION_EMPUJE_3 / Escena.MASA_GAS_3;
-        double vRocas = Escena.MASA_ROCA_A * Escena.VELOCIDAD_ROCA_A / (Escena.MASA_ROCA_A + Escena.MASA_ROCA_B);
-        double fuerzaChoque = Escena.MASA_ROCA_B * vRocas / Choque.DURACION;
-
-        JPanel seccion = new JPanel(new GridLayout(0, 2, 10, 6));
-        seccion.setBorder(BorderFactory.createTitledBorder("Escena 3 – Acción y reacción (valores fijos)"));
-        seccion.add(new JLabel("Velocidad final del cohete"));
-        seccion.add(new JLabel(String.format("%.2f m/s", vCohete)));
-        seccion.add(new JLabel("Velocidad final del gas"));
-        seccion.add(new JLabel(String.format("%.2f m/s", vGas)));
-        seccion.add(new JLabel("Velocidad de las rocas tras el choque"));
-        seccion.add(new JLabel(String.format("%.2f m/s", vRocas)));
-        seccion.add(new JLabel("Fuerza del choque sobre cada roca"));
-        seccion.add(new JLabel(String.format("%.2f N (iguales y opuestas)", fuerzaChoque)));
         seccion.setMaximumSize(new Dimension(Integer.MAX_VALUE, seccion.getPreferredSize().height));
         return seccion;
     }
@@ -128,12 +124,28 @@ public class PanelCalculos extends JPanel {
             double t2 = leer(campoTiempo2, "tiempo de la escena 2");
             comprobarPositivo(t2, "El tiempo de la escena 2");
 
-            double m1 = leer(campoMasa1, "masa 1");
-            comprobarPositivo(m1, "La masa 1");
-            double m2 = leer(campoMasa2, "masa 2");
-            comprobarPositivo(m2, "La masa 2");
+            double vGas = leer(campoVelocidadGas, "velocidad del gas");
+            comprobarPositivo(vGas, "La velocidad del gas");
+            double vRoca = leer(campoVelocidadRoca, "velocidad de la roca A");
+            comprobarPositivo(vRoca, "La velocidad de la roca A");
+
+            double m1 = leer(campoMasa1, "masa del asteroide");
+            comprobarPositivo(m1, "La masa del asteroide");
+            double m2 = leer(campoMasa2, "masa del cohete");
+            comprobarPositivo(m2, "La masa del cohete");
             double r = leer(campoDistancia, "distancia");
             comprobarPositivo(r, "La distancia");
+            if (r <= Escena.RADIO_ASTEROIDE_4) {
+                throw new IllegalArgumentException("La distancia debe ser mayor que el radio del asteroide ("
+                        + (int) Escena.RADIO_ASTEROIDE_4 + " m).");
+            }
+            double v4 = leer(campoVelocidadOrbital, "velocidad inicial de la escena 4");
+            comprobarPositivo(v4, "La velocidad inicial de la escena 4");
+            if (Fisica.periapsis(m1, r, v4) <= Escena.RADIO_ASTEROIDE_4) {
+                throw new IllegalArgumentException(String.format(
+                        "Con esa velocidad el cohete choca con el asteroide.%nAumenta la velocidad (órbita circular: %.2f m/s).",
+                        Fisica.velocidadCircular(m1, r)));
+            }
 
             resultado1.setText(String.format("x = %.2f m", v * t1));
 
@@ -142,9 +154,30 @@ public class PanelCalculos extends JPanel {
             resultado2v.setText(String.format("v = v0 + a · t = %.2f m/s", v0 + a * t2));
             resultado2x.setText(String.format("x = v0 · t + ½ · a · t² = %.2f m", v0 * t2 + 0.5 * a * t2 * t2));
 
+            double gasto = Escena.GASTO_GAS_3;
+            double m0 = Escena.MASA_COHETE_3;
+            double mFinal = m0 - gasto * Escena.DURACION_GAS_3;
+            double empuje3 = gasto * vGas;
+            double vRocas = Escena.MASA_ROCA_A * vRoca / (Escena.MASA_ROCA_A + Escena.MASA_ROCA_B);
+            resultado3f.setText(String.format("F = (dm/dt) · v_gas = %.0f · %.2f = %.2f N", gasto, vGas, empuje3));
+            resultado3a.setText(String.format("a inicial = F / m = %.3f m/s²", empuje3 / m0));
+            resultado3v.setText(String.format("v = v_gas · ln(m0 / m) = %.2f m/s  (tras %.0f s, gastando %.0f kg)",
+                    vGas * Math.log(m0 / mFinal), Escena.DURACION_GAS_3, m0 - mFinal));
+            resultado3t.setText(String.format("Las rocas chocan a los %.2f s", Escena.tiempoChoqueRocas(vRoca)));
+            resultado3r.setText(String.format("Velocidad de las rocas tras el choque = %.2f m/s", vRocas));
+            resultado3c.setText(String.format("Fuerza del choque sobre cada roca = %.2f N (iguales y opuestas)",
+                    Escena.MASA_ROCA_B * vRocas / Choque.DURACION));
+
             double fg = Fisica.G * m1 * m2 / (r * r);
-            resultado4f.setText(String.format("F = %.2f N", fg));
-            resultado4a.setText(String.format("a (masa 2) = F / m2 = %.4f m/s²", fg / m2));
+            double vCircular = Fisica.velocidadCircular(m1, r);
+            double vEscape = Fisica.velocidadEscape(m1, r);
+            resultado4f.setText(String.format("F = %.4g N", fg));
+            resultado4a.setText(String.format("a (cohete) = F / m2 = %.4g m/s²", fg / m2));
+            resultado4c.setText(String.format("Velocidad circular = √(G · m1 / r) = %.2f m/s", vCircular));
+            resultado4e.setText(String.format("Velocidad de escape = √(2 · G · m1 / r) = %.2f m/s", vEscape));
+            resultado4o.setText("Órbita: " + (v4 < vCircular * (1 - 1e-6) ? "elíptica (lanzado más lento que la circular)"
+                    : v4 <= vCircular * (1 + 1e-6) ? "circular"
+                    : v4 < vEscape ? "elíptica" : "abierta: el cohete escapa"));
             return true;
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Dato incorrecto", JOptionPane.ERROR_MESSAGE);
@@ -162,6 +195,12 @@ public class PanelCalculos extends JPanel {
         configuracion.setEmpuje(leer(campoEmpuje, "empuje"));
         configuracion.setVelocidadInicial(leer(campoVelocidadInicial, "velocidad inicial"));
         configuracion.setTiempoEscena2(leer(campoTiempo2, "tiempo de la escena 2"));
+        configuracion.setVelocidadGas(leer(campoVelocidadGas, "velocidad del gas"));
+        configuracion.setVelocidadRocaA(leer(campoVelocidadRoca, "velocidad de la roca A"));
+        configuracion.setMasaAsteroide(leer(campoMasa1, "masa del asteroide"));
+        configuracion.setMasaCohete4(leer(campoMasa2, "masa del cohete"));
+        configuracion.setDistancia(leer(campoDistancia, "distancia"));
+        configuracion.setVelocidadOrbital(leer(campoVelocidadOrbital, "velocidad inicial de la escena 4"));
         panelSimulacion.recargar();
         pestanas.setSelectedIndex(0);
     }

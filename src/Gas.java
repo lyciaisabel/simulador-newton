@@ -3,18 +3,23 @@ import java.awt.Graphics2D;
 
 public class Gas extends CuerpoEspacial {
 
-    public Gas(double masa, Vector2D posicion) {
-        super("Gas", masa, 1, posicion, Vector2D.CERO, false);
+    public Gas(String nombre, double masa, Vector2D posicion, Vector2D velocidad) {
+        super(nombre, masa, 1, posicion, velocidad, false);
     }
 
     @Override
-    public Color getColorEmpuje() {
-        return new Color(240, 70, 70);
+    public void guardarRastro() {
+        // Cada paquete de gas es una partícula suelta: sin rastro para no recargar el dibujo.
     }
 
     @Override
-    public String getEtiquetaEmpuje() {
-        return "fuerza del cohete";
+    public boolean mostrarFlechas() {
+        return getFuerzaChoque().magnitud() > 0;
+    }
+
+    @Override
+    public boolean mostrarEnDatos() {
+        return false;
     }
 
     @Override

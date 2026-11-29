@@ -14,6 +14,7 @@ public class Fisica {
         }
         escena.getChoques().removeIf(Choque::terminado);
         escena.sumarTiempo(DT);
+        soltarGas(escena);
     }
 
     public static void calcularFuerzas(Escena escena) {
@@ -44,18 +45,51 @@ public class Fisica {
         return r.normalizado().multiplicar(f);
     }
 
+    /** Velocidad de una órbita circular de radio r alrededor de una masa. */
+    public static double velocidadCircular(double masa, double r) {
+        return Math.sqrt(G * masa / r);
+    }
+
+    /** Velocidad mínima para escapar de la gravedad de una masa desde la distancia r. */
+    public static double velocidadEscape(double masa, double r) {
+        return Math.sqrt(2 * G * masa / r);
+    }
+
+    /** Punto más cercano de la órbita si se lanza en dirección perpendicular a r con velocidad v. */
+    public static double periapsis(double masa, double r, double v) {
+        double mu = G * masa;
+        double h = r * v;
+        double excentricidad = Math.sqrt(1 + (v * v - 2 * mu / r) * h * h / (mu * mu));
+        return h * h / (mu * (1 + excentricidad));
+    }
+
     private static void aplicarEmpuje(List<CuerpoEspacial> cuerpos, double tiempo) {
         for (CuerpoEspacial c : cuerpos) {
             if (c instanceof Cohete) {
                 Cohete cohete = (Cohete) c;
-                boolean encendido = cohete.puedeEmpujar(tiempo);
-                cohete.setMotorEncendido(encendido);
-                if (encendido) {
-                    Vector2D fuerza = new Vector2D(cohete.getEmpuje(), 0);
-                    cohete.setFuerzaEmpuje(fuerza);
-                    if (cohete.getGas() != null) {
-                        cohete.getGas().setFuerzaEmpuje(fuerza.multiplicar(-1));
-                    }
+                boolean empujando = cohete.puedeEmpujar(tiempo);
+                if (empujando) {
+                    cohete.setFuerzaEmpuje(new Vector2D(cohete.getEmpuje(), 0));
+                }
+                cohete.setMotorEncendido(empujando || cohete.expulsandoGas(tiempo));
+            }
+        }
+    }
+
+    /**
+     * Cada PERIODO_GAS el cohete suelta un paquete de gas y lo empuja hacia atrás durante ese
+     * mismo intervalo. Es un choque: el gas empuja al cohete con la misma fuerza y sentido contrario.
+     */
+    public static void soltarGas(Escena escena) {
+        List<CuerpoEspacial> cuerpos = escena.getCuerpos();
+        for (int i = 0, n = cuerpos.size(); i < n; i++) {
+            if (cuerpos.get(i) instanceof Cohete) {
+                Cohete cohete = (Cohete) cuerpos.get(i);
+                if (cohete.debeSoltarGas(escena.getTiempo())) {
+                    Gas gas = cohete.soltarGas();
+                    escena.agregar(gas);
+                    Vector2D fuerzaSobreGas = cohete.fuerzaDelGas().multiplicar(-1);
+                    escena.agregarChoque(new Choque(cohete, gas, fuerzaSobreGas, Cohete.PERIODO_GAS));
                 }
             }
         }

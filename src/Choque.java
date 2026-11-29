@@ -7,10 +7,14 @@ public class Choque {
     private int pasosRestantes;
 
     public Choque(CuerpoEspacial a, CuerpoEspacial b, Vector2D fuerzaSobreB) {
+        this(a, b, fuerzaSobreB, DURACION);
+    }
+
+    public Choque(CuerpoEspacial a, CuerpoEspacial b, Vector2D fuerzaSobreB, double duracion) {
         this.a = a;
         this.b = b;
         this.fuerzaSobreB = fuerzaSobreB;
-        this.pasosRestantes = (int) Math.round(DURACION / Fisica.DT);
+        this.pasosRestantes = (int) Math.round(duracion / Fisica.DT);
     }
 
     public void aplicar() {
