@@ -92,9 +92,8 @@ public class PanelSimulacion extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             dibujarEstrellas(g);
             dibujarRastros(g);
-            for (CuerpoEspacial c : escena.getCuerpos()) {
-                c.dibujar(g, pantallaX(c.getPosicion().getX()), pantallaY(c.getPosicion().getY()), escena.getEscala());
-            }
+            dibujarCuerpos(g, true);
+            dibujarCuerpos(g, false);
             for (CuerpoEspacial c : escena.getCuerpos()) {
                 if (c.mostrarFlechas()) {
                     dibujarFlechas(g, c);
@@ -102,6 +101,15 @@ public class PanelSimulacion extends JPanel {
             }
             dibujarDatos(g);
             dibujarLeyenda(g);
+        }
+
+        /** El gas se dibuja primero para que el cohete quede por encima de las partículas que salen de él. */
+        private void dibujarCuerpos(Graphics2D g, boolean gas) {
+            for (CuerpoEspacial c : escena.getCuerpos()) {
+                if ((c instanceof Gas) == gas) {
+                    c.dibujar(g, pantallaX(c.getPosicion().getX()), pantallaY(c.getPosicion().getY()), escena.getEscala());
+                }
+            }
         }
 
         private int pantallaX(double x) {
@@ -180,15 +188,7 @@ public class PanelSimulacion extends JPanel {
         private void dibujarDatos(Graphics2D g) {
             List<String> lineas = new ArrayList<>();
             lineas.add(String.format("t = %.2f s%s", escena.getTiempo(), escena.terminada() ? "   (fin)" : ""));
-            double masaGas = 0;
-            double momentoGas = 0;
-            int paquetes = 0;
             for (CuerpoEspacial c : escena.getCuerpos()) {
-                if (c instanceof Gas) {
-                    paquetes++;
-                    masaGas += c.getMasa();
-                    momentoGas += c.getMasa() * c.getVelocidad().getX();
-                }
                 if (c.mostrarEnDatos()) {
                     lineas.add(String.format("%s:  m = %.4g kg   x = %.2f m   v = %.2f m/s   a = %.3f m/s²   F = %.2f N",
                             c.getNombre(),
@@ -199,9 +199,12 @@ public class PanelSimulacion extends JPanel {
                             c.getFuerzaTotal().magnitud()));
                 }
             }
-            if (paquetes > 0) {
-                lineas.add(String.format("Gas expulsado:  m = %.1f kg   v media = %.2f m/s   (%d paquetes)",
-                        masaGas, momentoGas / masaGas, paquetes));
+            for (CuerpoEspacial c : escena.getCuerpos()) {
+                if (c instanceof Cohete && ((Cohete) c).getPaquetes() > 0) {
+                    Cohete cohete = (Cohete) c;
+                    lineas.add(String.format("Gas expulsado:  m = %.1f kg   (%d paquetes)",
+                            cohete.getMasaExpulsada(), cohete.getPaquetes()));
+                }
             }
             if (escena.isGravedadActiva() && escena.getCuerpos().size() >= 2) {
                 Vector2D r = escena.getCuerpos().get(1).getPosicion().restar(escena.getCuerpos().get(0).getPosicion());

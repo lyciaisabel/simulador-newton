@@ -14,6 +14,7 @@ public class Fisica {
         }
         escena.getChoques().removeIf(Choque::terminado);
         escena.sumarTiempo(DT);
+        escena.getCuerpos().removeIf(c -> c instanceof Gas && ((Gas) c).desvanecido());
         soltarGas(escena);
     }
 
@@ -61,6 +62,17 @@ public class Fisica {
         double h = r * v;
         double excentricidad = Math.sqrt(1 + (v * v - 2 * mu / r) * h * h / (mu * mu));
         return h * h / (mu * (1 + excentricidad));
+    }
+
+    /** Velocidad de un cohete que expulsa gas a ritmo constante tras t segundos: v = v_gas · ln(m0 / m). */
+    public static double velocidadCohete(double masaInicial, double gasto, double velocidadGas, double t) {
+        return velocidadGas * Math.log(masaInicial / (masaInicial - gasto * t));
+    }
+
+    /** Distancia recorrida en esos t segundos: la integral de la velocidad anterior. */
+    public static double recorridoCohete(double masaInicial, double gasto, double velocidadGas, double t) {
+        double masa = masaInicial - gasto * t;
+        return velocidadGas / gasto * (masaInicial - masa - masa * Math.log(masaInicial / masa));
     }
 
     private static void aplicarEmpuje(List<CuerpoEspacial> cuerpos, double tiempo) {
@@ -123,8 +135,9 @@ public class Fisica {
                     double va = a.getVelocidad().productoEscalar(direccion);
                     double vb = b.getVelocidad().productoEscalar(direccion);
                     double vFinal = (a.getMasa() * va + b.getMasa() * vb) / (a.getMasa() + b.getMasa());
-                    double fuerza = b.getMasa() * (vFinal - vb) / Choque.DURACION;
-                    escena.agregarChoque(new Choque(a, b, direccion.multiplicar(fuerza)));
+                    double duracion = Choque.duracion(va - vb);
+                    double fuerza = b.getMasa() * (vFinal - vb) / duracion;
+                    escena.agregarChoque(new Choque(a, b, direccion.multiplicar(fuerza), duracion));
                 }
             }
         }

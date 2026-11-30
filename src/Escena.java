@@ -8,9 +8,6 @@ public class Escena {
             "1. Inercia", "2. F = m · a", "3. Acción y reacción", "4. Gravedad"
     };
 
-    public static final double MASA_COHETE_3 = 1000;
-    public static final double GASTO_GAS_3 = 40;
-    public static final double DURACION_GAS_3 = 5;
     public static final double MASA_ROCA_A = 200;
     public static final double MASA_ROCA_B = 300;
     public static final double RADIO_ROCA_A = 3;
@@ -18,6 +15,7 @@ public class Escena {
     public static final double POSICION_ROCA_A = -20;
     public static final double POSICION_ROCA_B = 10;
     public static final double RADIO_ASTEROIDE_4 = 100;
+    private static final double ANCHO_VISTA = 1000;
 
     private final String titulo;
     private final String descripcion;
@@ -79,6 +77,11 @@ public class Escena {
         return e;
     }
 
+    /** Velocidad (m/s) a la que se mueven juntas las rocas tras el choque (momento conservado). */
+    public static double velocidadRocasTrasChoque(double velocidadRocaA) {
+        return MASA_ROCA_A * velocidadRocaA / (MASA_ROCA_A + MASA_ROCA_B);
+    }
+
     /** Tiempo (s) que tarda la roca A en alcanzar a la roca B, que está en reposo. */
     public static double tiempoChoqueRocas(double velocidadRocaA) {
         double separacion = POSICION_ROCA_B - POSICION_ROCA_A - (RADIO_ROCA_A + RADIO_ROCA_B);
@@ -88,20 +91,45 @@ public class Escena {
     private static Escena crearAccionReaccion(Configuracion c) {
         Escena e = new Escena("Escena 3: Acción y reacción (3.ª ley)",
                 "El gas empuja al cohete y el cohete al gas. Al chocar, las rocas se empujan con fuerzas iguales y opuestas.");
-        Cohete cohete = new Cohete(MASA_COHETE_3, new Vector2D(0, 15), Vector2D.CERO, 0, 0);
-        cohete.configurarGas(GASTO_GAS_3, c.getVelocidadGas(), DURACION_GAS_3);
+        double tiempo = c.getTiempoEscena3();
+        double velocidadRocaA = c.getVelocidadRocaA();
+        Cohete cohete = new Cohete(c.getMasaCohete3(), new Vector2D(0, 15), Vector2D.CERO, 0, 0);
+        cohete.configurarGas(c.getMasaGas3(), c.getVelocidadGas(), tiempo);
         e.agregar(cohete);
         e.agregar(new Asteroide("Roca A", MASA_ROCA_A, RADIO_ROCA_A, new Vector2D(POSICION_ROCA_A, -15),
-                new Vector2D(c.getVelocidadRocaA(), 0), true));
+                new Vector2D(velocidadRocaA, 0), true));
         e.agregar(new Asteroide("Roca B", MASA_ROCA_B, RADIO_ROCA_B, new Vector2D(POSICION_ROCA_B, -15),
                 Vector2D.CERO, true));
-        e.tiempoParada = tiempoChoqueRocas(c.getVelocidadRocaA()) + 6;
-        e.escala = 8;
-        e.centroX = 20;
-        e.escalaFuerza = 0.05;
+        e.tiempoParada = tiempo;
+        e.ajustarVistaAccionReaccion(c, cohete);
+        e.multiplicadorTiempo = Math.max(1, tiempo / 40);
+        double fuerzaRocas = MASA_ROCA_B * velocidadRocasTrasChoque(velocidadRocaA) / Choque.duracion(velocidadRocaA);
+        e.escalaFuerza = 120 / Math.max(cohete.getGasto() * c.getVelocidadGas(), fuerzaRocas);
         e.escalaVelocidad = 10;
         e.iniciar();
         return e;
+    }
+
+    /** Encuadra de principio a fin el recorrido del cohete y de las rocas, sea cual sea su velocidad. */
+    private void ajustarVistaAccionReaccion(Configuracion c, Cohete cohete) {
+        double velocidadRocaA = c.getVelocidadRocaA();
+        double velocidadRocas = velocidadRocasTrasChoque(velocidadRocaA);
+        double tras = tiempoParada - tiempoChoqueRocas(velocidadRocaA);
+        double rocaBFinal = POSICION_ROCA_B + velocidadRocas * (tras - Choque.duracion(velocidadRocaA) / 2);
+
+        double quema = Math.min(tiempoParada, cohete.getDuracionGas());
+        double masa = c.getMasaCohete3();
+        double ve = c.getVelocidadGas();
+        double coheteFinal = Fisica.recorridoCohete(masa, cohete.getGasto(), ve, quema)
+                + Fisica.velocidadCohete(masa, cohete.getGasto(), ve, quema) * (tiempoParada - quema);
+
+        double izquierda = POSICION_ROCA_A - RADIO_ROCA_A;
+        double derecha = Math.max(coheteFinal, rocaBFinal);
+        double margenIzquierdo = 70;
+        double margenDerecho = 170;
+        escala = Math.min(8, (ANCHO_VISTA - margenIzquierdo - margenDerecho) / (derecha - izquierda));
+        centroX = izquierda + (ANCHO_VISTA / 2 - margenIzquierdo) / escala;
+        centroY = 0;
     }
 
     private static Escena crearGravedad(Configuracion c) {

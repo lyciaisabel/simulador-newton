@@ -1,14 +1,17 @@
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
+import java.util.Random;
 
 public class Cohete extends CuerpoEspacial {
     public static final double PERIODO_GAS = 0.05;
-    private static final double SEPARACION_GAS = 5;
+    private static final double SEPARACION_GAS = 2;
 
     private final double empuje;
     private final double duracionEmpuje;
+    private final Random aleatorio = new Random(5);
     private double gastoGas;
+    private double masaPaquete;
     private double velocidadGas;
     private double duracionGas;
     private double proximaEmision;
@@ -30,14 +33,20 @@ public class Cohete extends CuerpoEspacial {
         return empuje;
     }
 
-    public void configurarGas(double gastoGas, double velocidadGas, double duracionGas) {
-        this.gastoGas = gastoGas;
+    /**
+     * Prepara la expulsión de masaGas kg de gas a velocidadGas m/s (respecto al cohete), a ritmo
+     * constante durante la duración indicada, que se ajusta a un número entero de paquetes.
+     */
+    public void configurarGas(double masaGas, double velocidadGas, double duracion) {
+        int numeroPaquetes = Math.max(1, (int) Math.round(duracion / PERIODO_GAS));
+        this.duracionGas = numeroPaquetes * PERIODO_GAS;
+        this.masaPaquete = masaGas / numeroPaquetes;
+        this.gastoGas = masaGas / duracionGas;
         this.velocidadGas = velocidadGas;
-        this.duracionGas = duracionGas;
     }
 
     public boolean expulsandoGas(double tiempo) {
-        return gastoGas > 0 && tiempo < duracionGas - 1e-9;
+        return masaPaquete > 0 && tiempo < duracionGas - 1e-9;
     }
 
     public boolean debeSoltarGas(double tiempo) {
@@ -46,12 +55,29 @@ public class Cohete extends CuerpoEspacial {
 
     /** Suelta un paquete de gas hacia atrás; el cohete pierde esa masa. */
     public Gas soltarGas() {
-        double masaPaquete = gastoGas * PERIODO_GAS;
         perderMasa(masaPaquete);
         proximaEmision += PERIODO_GAS;
         paquetes++;
         Vector2D posicion = getPosicion().sumar(new Vector2D(-SEPARACION_GAS, 0));
-        return new Gas("Gas " + paquetes, masaPaquete, posicion, getVelocidad());
+        double desfase = 2 * aleatorio.nextDouble() - 1;
+        return new Gas("Gas " + paquetes, masaPaquete, posicion, getVelocidad(), desfase);
+    }
+
+    /** Gasto de gas en kg/s. */
+    public double getGasto() {
+        return gastoGas;
+    }
+
+    public double getDuracionGas() {
+        return duracionGas;
+    }
+
+    public int getPaquetes() {
+        return paquetes;
+    }
+
+    public double getMasaExpulsada() {
+        return paquetes * masaPaquete;
     }
 
     /** Fuerza que el gas ejerce sobre el cohete: F = (dm/dt) · v_gas. */

@@ -16,50 +16,101 @@ public class PruebasFisica {
         comparar("Escena 2: posición a los 4 s (m)", 40, cohete2.getPosicion().getX());
 
         pruebasEscena3(c);
+        pruebasEncuadreEscena3();
         pruebasEscena4(c);
     }
 
     private static void pruebasEscena3(Configuracion c) {
-        double masaInicial = Escena.MASA_COHETE_3;
-        double gasto = Escena.GASTO_GAS_3;
+        double masaInicial = c.getMasaCohete3();
+        double masaGas = c.getMasaGas3();
+        double gasto = masaGas / c.getTiempoEscena3();
         double ve = c.getVelocidadGas();
-        double masaFinal = masaInicial - gasto * Escena.DURACION_GAS_3;
 
         Escena e = Escena.crear(3, c);
-        CuerpoEspacial cohete = e.buscar("Cohete");
-        avanzarHasta(e, 2);
-        Fisica.calcularFuerzas(e);
-        CuerpoEspacial paquete = ultimoGasConFuerza(e);
-        comparar("Escena 3: empuje del gas sobre el cohete (N)", gasto * ve,
-                cohete.getFuerzaChoque().getX());
-        comparar("Escena 3: fuerza del cohete sobre el gas / empuje (acción = reacción)", 1,
-                -paquete.getFuerzaChoque().getX() / cohete.getFuerzaChoque().getX());
-
-        ejecutar(e);
-        comparar("Escena 3: masa del cohete tras expulsar gas (kg)", masaFinal, cohete.getMasa());
-        comparar("Escena 3: velocidad del cohete, v = v_gas · ln(m0/m) (m/s)",
-                ve * Math.log(masaInicial / masaFinal), cohete.getVelocidad().getX());
+        Cohete cohete = (Cohete) e.buscar("Cohete");
+        avanzarHasta(e, 0.1);
         comparar("Escena 3: velocidad del primer paquete de gas (m/s)", -ve,
                 e.buscar("Gas 1").getVelocidad().getX());
 
+        avanzarHasta(e, 1);
+        Fisica.calcularFuerzas(e);
+        CuerpoEspacial paquete = ultimoGasConFuerza(e);
+        comparar("Escena 3: empuje del gas sobre el cohete (N)", gasto * ve, cohete.getFuerzaChoque().getX());
+        comparar("Escena 3: fuerza del cohete sobre el gas / empuje (acción = reacción)", 1,
+                -paquete.getFuerzaChoque().getX() / cohete.getFuerzaChoque().getX());
         double momentoGas = 0;
-        int paquetes = 0;
         for (CuerpoEspacial cuerpo : e.getCuerpos()) {
             if (cuerpo instanceof Gas) {
                 momentoGas += cuerpo.getMasa() * cuerpo.getVelocidad().getX();
-                paquetes++;
             }
         }
-        comparar("Escena 3: paquetes de gas expulsados", Escena.DURACION_GAS_3 / Cohete.PERIODO_GAS, paquetes);
-        comparar("Escena 3: momento del cohete / momento del gas (se conserva)", 1,
+        comparar("Escena 3: momento del cohete / momento del gas a 1 s (se conserva)", 1,
                 -cohete.getMasa() * cohete.getVelocidad().getX() / momentoGas);
 
+        ejecutar(e);
+        comparar("Escena 3: masa del cohete tras expulsar el gas (kg)", masaInicial - masaGas, cohete.getMasa());
+        comparar("Escena 3: velocidad del cohete, v = v_gas · ln(m0/m) (m/s)",
+                Fisica.velocidadCohete(masaInicial, gasto, ve, c.getTiempoEscena3()), cohete.getVelocidad().getX());
+        comparar("Escena 3: posición final del cohete, integral de v (m)",
+                Fisica.recorridoCohete(masaInicial, gasto, ve, c.getTiempoEscena3()), cohete.getPosicion().getX());
+        comparar("Escena 3: paquetes de gas expulsados", c.getTiempoEscena3() / Cohete.PERIODO_GAS, cohete.getPaquetes());
+        comparar("Escena 3: masa de gas expulsada (kg)", masaGas, cohete.getMasaExpulsada());
+
+        int visibles = 0;
+        for (CuerpoEspacial cuerpo : e.getCuerpos()) {
+            if (cuerpo instanceof Gas) {
+                visibles++;
+            }
+        }
+        comprobar("Escena 3: el gas lejano desaparece (" + visibles + " de " + cohete.getPaquetes() + " paquetes siguen)",
+                visibles < cohete.getPaquetes() / 4);
+        Gas prueba = new Gas("prueba", 1, Vector2D.CERO, new Vector2D(Gas.DISTANCIA_DESVANECE / 2, 0), 0);
+        prueba.actualizarAceleracion();
+        prueba.mover(1);
+        comparar("Gas: opacidad tras recorrer la mitad de la distancia de desvanecimiento", 0.5, prueba.getOpacidad());
+
         double va = c.getVelocidadRocaA();
-        double vf = Escena.MASA_ROCA_A * va / (Escena.MASA_ROCA_A + Escena.MASA_ROCA_B);
+        double vf = Escena.velocidadRocasTrasChoque(va);
         comparar("Escena 3: velocidad de la roca A tras el choque (m/s)", vf,
                 e.buscar("Roca A").getVelocidad().getX());
         comparar("Escena 3: velocidad de la roca B tras el choque (m/s)", vf,
                 e.buscar("Roca B").getVelocidad().getX());
+    }
+
+    /** Con cualquier valor editable, el cohete y las rocas deben quedar dentro de los 1000 px de la vista. */
+    private static void pruebasEncuadreEscena3() {
+        // velocidad del gas, velocidad de la roca A, tiempo, masa del cohete, masa del gas
+        double[][] casos = {{50, 10, 10, 1000, 200}, {500, 10, 10, 1000, 200}, {3000, 10, 10, 1000, 200},
+                {50, 300, 10, 1000, 200}, {800, 2000, 10, 1000, 200}, {50, 0.5, 60, 1000, 200},
+                {50, 10, 120, 1000, 200}, {100, 10, 3, 500, 400}, {200, 50, 25, 5000, 4900}, {10, 10, 30, 100, 20}};
+        for (double[] caso : casos) {
+            Configuracion c = new Configuracion();
+            c.setVelocidadGas(caso[0]);
+            c.setVelocidadRocaA(caso[1]);
+            c.setTiempoEscena3(caso[2]);
+            c.setMasaCohete3(caso[3]);
+            c.setMasaGas3(caso[4]);
+            Escena e = Escena.crear(3, c);
+            double minX = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE;
+            while (!e.terminada()) {
+                Fisica.paso(e);
+                for (CuerpoEspacial cuerpo : e.getCuerpos()) {
+                    if (!(cuerpo instanceof Gas)) {
+                        minX = Math.min(minX, cuerpo.getPosicion().getX() - cuerpo.getRadio());
+                        maxX = Math.max(maxX, cuerpo.getPosicion().getX() + cuerpo.getRadio());
+                    }
+                }
+            }
+            double izquierda = 500 + (minX - e.getCentroX()) * e.getEscala();
+            double derecha = 500 + (maxX - e.getCentroX()) * e.getEscala();
+            boolean dentro = izquierda >= 0 && derecha <= 1000
+                    && e.buscar("Roca A").getPosicion().getX() < e.buscar("Roca B").getPosicion().getX();
+            System.out.printf("Escena 3: gas %5.0f m/s, roca A %6.1f m/s, %5.0f s, %5.0f kg (gas %4.0f kg)  escala %.3f px/m  "
+                            + "extremos %4.0f .. %4.0f px   %s%n",
+                    caso[0], caso[1], caso[2], caso[3], caso[4], e.getEscala(), izquierda, derecha,
+                    dentro ? "dentro; la roca A no atraviesa a la B" : "FALLO");
+        }
     }
 
     private static void pruebasEscena4(Configuracion c) {
@@ -137,6 +188,10 @@ public class PruebasFisica {
             Fisica.paso(escena);
         }
         Fisica.calcularFuerzas(escena);
+    }
+
+    private static void comprobar(String prueba, boolean correcto) {
+        System.out.printf("%-72s %s%n", prueba, correcto ? "correcto" : "FALLO");
     }
 
     private static void comparar(String prueba, double esperado, double obtenido) {

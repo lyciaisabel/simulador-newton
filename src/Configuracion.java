@@ -5,6 +5,9 @@ public class Configuracion {
     private double empuje = 5000;
     private double velocidadInicial = 0;
     private double tiempoEscena2 = 4;
+    private double tiempoEscena3 = 10;
+    private double masaCohete3 = 1000;
+    private double masaGas3 = 200;
     private double velocidadGas = 50;
     private double velocidadRocaA = 10;
     private double masaAsteroide = 1e15;
@@ -106,5 +109,29 @@ public class Configuracion {
 
     public void setVelocidadOrbital(double velocidadOrbital) {
         this.velocidadOrbital = velocidadOrbital;
+    }
+
+    public double getTiempoEscena3() {
+        return tiempoEscena3;
+    }
+
+    public void setTiempoEscena3(double tiempoEscena3) {
+        this.tiempoEscena3 = tiempoEscena3;
+    }
+
+    public double getMasaCohete3() {
+        return masaCohete3;
+    }
+
+    public void setMasaCohete3(double masaCohete3) {
+        this.masaCohete3 = masaCohete3;
+    }
+
+    public double getMasaGas3() {
+        return masaGas3;
+    }
+
+    public void setMasaGas3(double masaGas3) {
+        this.masaGas3 = masaGas3;
     }
 }
