@@ -1,5 +1,7 @@
 # Simulador espacial de las leyes de Newton
 
+>La documentación se encuentra desactualizada, pero se editará próximamente.
+
 Simulador 2D en Java (Swing) que muestra las tres leyes de Newton y la gravedad en el espacio, con un cohete, asteroides y un cometa. Las flechas de colores indican las fuerzas y la velocidad de cada objeto.
 
 Proyecto de Física.
